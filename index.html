@@ -371,7 +371,7 @@ td .in{padding:6px 8px;border-radius:8px}
     <div class="row gut" id="shelf"></div>
   </div>
   <nav class="dock gut" aria-label="Menú" id="dock"></nav>
-  <div class="foot"><span>Juan Beltran · v0.9.2</span><span><span class="kbd">A</span>Abrir</span></div>
+  <div class="foot"><span>Juan Beltran · v0.9.3</span><span><span class="kbd">A</span>Abrir</span></div>
 </section>
 
 <!-- RESTAURANTE -->
@@ -1639,11 +1639,14 @@ function pickSheet(title,opts,cur,cb){const P=$('#genPane');P.innerHTML=`<h2>${e
 /* ---------- ventas: Pole / Podio / Rookie / Box ---------- */
 let saR=null,saPer=null,saCat='all';
 const CLS={pole:['Pole','Alta venta + alta rentabilidad','Mantenlo como está: visible en la carta y con la calidad de siempre.'],podio:['Podio','Alta venta + baja rentabilidad','Se vende mucho pero deja poco: revisa porción, costo o súbele un poco el precio.'],rookie:['Rookie','Baja venta + alta rentabilidad','Deja buen margen pero pocos lo piden: promuévelo, ubícalo mejor en la carta o que el equipo lo recomiende.'],box:['Box','Baja venta + baja rentabilidad','Reformúlalo o piensa en sacarlo de la carta.']};
+// JBShare: la rentabilidad es el % de ganancia de la receta (c.margin), no la plata por unidad.
+const shareEx=R=>new Set(R.settings?.shareEx||[]);
+const inShare=(R,r)=>!!r&&!isSubrecipeRecipe(R,r)&&!shareEx(R).has(r.cat);
 function analyze(R,per,cat){
-  const rows=R.recipes.filter(r=>!isSubrecipeRecipe(R,r)&&(cat==='all'||r.cat===cat)).map(r=>{const u=nd(per.units?.[r.id]);const c=calc(r,R);return{r,u,cm:c.contrib,price:c.price}}).filter(x=>x.u>0);
+  const rows=R.recipes.filter(r=>inShare(R,r)&&(cat==='all'||r.cat===cat)).map(r=>{const u=nd(per.units?.[r.id]);const c=calc(r,R);return{r,u,cm:c.margin,net:c.net,price:c.price}}).filter(x=>x.u>0);
   const N=rows.length,tu=rows.reduce((a,x)=>a+x.u,0);if(!N||!tu)return{rows:[],N:0};
   const avgCM=rows.reduce((a,x)=>a+x.cm*x.u,0)/tu;const popT=(1/N)*0.7;
-  rows.forEach(x=>{x.mix=x.u/tu;x.hiPop=x.mix>=popT;x.hiCM=x.cm>=avgCM;x.cls=x.hiPop&&x.hiCM?'pole':x.hiPop?'podio':x.hiCM?'rookie':'box';x.totCM=x.cm*x.u});
+  rows.forEach(x=>{x.mix=x.u/tu;x.hiPop=x.mix>=popT;x.hiCM=x.cm>=avgCM;x.cls=x.hiPop&&x.hiCM?'pole':x.hiPop?'podio':x.hiCM?'rookie':'box';x.totCM=x.net*x.u});
   return{rows,N,tu,avgCM,popT};
 }
 function quadSVG(a){
@@ -1655,7 +1658,7 @@ function quadSVG(a){
    <line x1="${px}" y1="${pad}" x2="${px}" y2="${H-pad}" stroke="var(--muted)" stroke-dasharray="4 4"/><line x1="${pad}" y1="${py}" x2="${W-pad}" y2="${py}" stroke="var(--muted)" stroke-dasharray="4 4"/>
    <text x="${W-pad-6}" y="${pad+16}" text-anchor="end" font-size="13" font-weight="800" fill="var(--pole)">POLE</text><text x="${pad+6}" y="${pad+16}" font-size="13" font-weight="800" fill="var(--rookie)">ROOKIE</text>
    <text x="${W-pad-6}" y="${H-pad-8}" text-anchor="end" font-size="13" font-weight="800" fill="var(--podio)">PODIO</text><text x="${pad+6}" y="${H-pad-8}" font-size="13" font-weight="800" fill="var(--box)">BOX</text>
-   <text x="${W/2}" y="${H-12}" text-anchor="middle" font-size="12" fill="var(--muted)">Participación en ventas →</text><text transform="translate(14 ${H/2}) rotate(-90)" text-anchor="middle" font-size="12" fill="var(--muted)">Aporte por unidad →</text>
+   <text x="${W/2}" y="${H-12}" text-anchor="middle" font-size="12" fill="var(--muted)">Participación en ventas →</text><text transform="translate(14 ${H/2}) rotate(-90)" text-anchor="middle" font-size="12" fill="var(--muted)">% de ganancia →</text>
    ${a.rows.map(x=>`<g><circle cx="${X(x.mix)}" cy="${Y(x.cm)}" r="7" fill="var(--${x.cls})" stroke="var(--panel)" stroke-width="2"/><text x="${X(x.mix)+10}" y="${Y(x.cm)+4}" font-size="11.5" font-weight="700" fill="var(--fg)">${esc(x.r.name.length>18?x.r.name.slice(0,17)+'…':x.r.name)}</text></g>`).join('')}</svg>`;
 }
 function renderSales(){
@@ -1675,17 +1678,19 @@ function renderSales(){
   const per=R.sales.find(p=>p.id===saPer);per.units=per.units||{};const a=analyze(R,per,saCat);
   B.innerHTML=`<div class="stack wrapmax"><div class="rowx"><button class="btn sm ghost" id="perBack">← Periodos</button><span class="sp"></span><label class="btn sm ghost">Importar Excel o CSV<input type="file" id="perFile" accept=".xlsx,.xls,.csv" hidden></label></div>
    <div class="rowx"><h2 class="sec">${esc(per.name)}</h2><span class="muted small">${fdate(per.from)} – ${fdate(per.to)}</span></div>
-   <div class="tabs" style="padding-top:0"><button class="tab" data-sc="all" aria-selected="${saCat==='all'}">Toda la carta</button>${R.categories.filter(c=>norm(c.name)!=='subrecetas').map(c=>`<button class="tab" data-sc="${c.id}" aria-selected="${saCat===c.id}">${esc(c.name)}</button>`).join('')}</div>
+   <div class="tabs" style="padding-top:0"><button class="tab" data-sc="all" aria-selected="${saCat==='all'}">Toda la carta</button>${R.categories.filter(c=>norm(c.name)!=='subrecetas'&&!shareEx(R).has(c.id)).map(c=>`<button class="tab" data-sc="${c.id}" aria-selected="${saCat===c.id}">${esc(c.name)}</button>`).join('')}</div>
+   <div class="rowx small" style="flex-wrap:wrap;gap:6px"><span class="muted">Categorías que no entran al análisis:</span>${R.categories.filter(c=>norm(c.name)!=='subrecetas').map(c=>`<button class="chip ${shareEx(R).has(c.id)?'box':''}" style="${shareEx(R).has(c.id)?'':'background:transparent;color:var(--fg);border:1px solid var(--muted)'}" data-sx="${c.id}" title="Tocar para ${shareEx(R).has(c.id)?'incluir':'dejar por fuera'}">${shareEx(R).has(c.id)?'✕ ':''}${esc(c.name)}</button>`).join('')}</div>
    ${a.N?`<div class="quad">${quadSVG(a)}</div>
    <div class="rlist">${Object.entries(CLS).map(([k,v])=>{const it=a.rows.filter(x=>x.cls===k);return `<div class="card stack" style="gap:6px"><span class="rowx"><span class="chip ${k}">${v[0]}</span><span class="muted small">${v[1]}</span></span>${it.length?it.map(x=>`<b>${esc(x.r.name)}</b>`).join(''):'<span class="muted small">Ninguno</span>'}<span class="small muted">${v[2]}</span></div>`}).join('')}</div>`:'<div class="empty card">Escribe las unidades vendidas abajo (o importa el archivo) para ver la matriz.</div>'}
-   <div class="tbl-wrap"><table><thead><tr><th>Producto</th><th>Unidades vendidas</th><th>% de ventas</th><th>Aporte/unidad</th><th>Aporte total</th><th>Clase</th></tr></thead><tbody>
-   ${R.recipes.filter(x=>!isSubrecipeRecipe(R,x)&&(saCat==='all'||x.cat===saCat)).map(rc=>{const x=a.rows.find(y=>y.r.id===rc.id);const c=calc(rc,R);return `<tr><td class="w-name">${esc(rc.name)}</td><td><input class="in num" data-u="${rc.id}" inputmode="numeric" value="${per.units[rc.id]||''}" style="width:90px"></td><td class="num">${x?pct(x.mix):'–'}</td><td class="num">${money(c.contrib)}</td><td class="num">${x?money(x.totCM):'–'}</td><td>${x?`<span class="chip ${x.cls}">${CLS[x.cls][0]}</span>`:''}</td></tr>`}).join('')}
+   <div class="tbl-wrap"><table><thead><tr><th>Producto</th><th>Unidades vendidas</th><th>% de ventas</th><th>% ganancia</th><th>Ganancia total</th><th>Clase</th></tr></thead><tbody>
+   ${R.recipes.filter(x=>inShare(R,x)&&(saCat==='all'||x.cat===saCat)).map(rc=>{const x=a.rows.find(y=>y.r.id===rc.id);const c=calc(rc,R);return `<tr><td class="w-name">${esc(rc.name)}</td><td><input class="in num" data-u="${rc.id}" inputmode="numeric" value="${per.units[rc.id]||''}" style="width:90px"></td><td class="num">${x?pct(x.mix):'–'}</td><td class="num">${mchip(c.margin,c.target)}</td><td class="num">${x?money(x.totCM):'–'}</td><td>${x?`<span class="chip ${x.cls}">${CLS[x.cls][0]}</span>`:''}</td></tr>`}).join('')}
    </tbody></table></div>
-   ${a.N?`<span class="muted small">Alta venta = vende al menos el 70% de lo que le tocaría si todos vendieran igual (${pct(a.popT)}). Alta rentabilidad = deja más que el aporte promedio ponderado (${money(a.avgCM)}).</span>`:''}
+   ${a.N?`<span class="muted small">Alta venta = vende al menos el 70% de lo que le tocaría si todos vendieran igual (${pct(a.popT)}). Alta rentabilidad = su % de ganancia es igual o mayor al promedio ponderado de la carta (${pct(a.avgCM)}), según los costos y precios de cada receta.</span>`:''}
    <div class="rowx"><span class="sp"></span><button class="btn danger sm" id="perDel">Eliminar periodo</button></div></div>`;
   $('#perBack').onclick=()=>{saPer=null;renderSales()};
   B.querySelectorAll('[data-sc]').forEach(b=>b.onclick=()=>{saCat=b.dataset.sc;renderSales()});
   B.querySelectorAll('[data-u]').forEach(i=>i.onchange=()=>{per.units[i.dataset.u]=nd(i.value);sv();renderSales()});
+  B.querySelectorAll('[data-sx]').forEach(b=>b.onclick=()=>{const ex=shareEx(R),id=b.dataset.sx;ex.has(id)?ex.delete(id):ex.add(id);R.settings.shareEx=[...ex];if(saCat===id)saCat='all';sv();renderSales()});
   $('#perDel').onclick=e=>{const b=e.currentTarget;if(b.dataset.sure!=='1'){b.dataset.sure='1';b.textContent='Toca otra vez para eliminar';return}R.sales=R.sales.filter(p=>p.id!==per.id);sv();saPer=null;renderSales()};
   $('#perFile').onchange=async e=>{const f=e.target.files[0];if(!f||!window.XLSX)return;e.target.value='';
     const wb=XLSX.read(await f.arrayBuffer(),{type:'array'});const rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,defval:''}).filter(r=>r.some(v=>v!==''));
@@ -1697,11 +1702,11 @@ function importMap(R,per,rows){
   P.innerHTML=`<h2>Importar ventas</h2><span class="muted small">${rows.length-1} filas en “${esc(head.join(' · ').slice(0,80))}”</span>
    <div class="grid2"><div class="field"><label for="imN">Columna del producto</label><select class="in" id="imN">${head.map((h,i)=>`<option value="${i}" ${i===Math.max(guessName,0)?'selected':''}>${esc(h||'Columna '+(i+1))}</option>`).join('')}</select></div><div class="field"><label for="imU">Columna de unidades</label><select class="in" id="imU">${head.map((h,i)=>`<option value="${i}" ${i===(guessU>=0?guessU:1)?'selected':''}>${esc(h||'Columna '+(i+1))}</option>`).join('')}</select></div></div>
    <div id="imMap" class="stack"></div><div class="rowx"><span class="sp"></span><button class="btn ghost" id="imCancel">Cancelar</button><button class="btn" id="imOk" style="background:var(--share);color:#fff">Importar</button></div>`;
-  const byName=Object.fromEntries(R.recipes.map(r=>[norm(r.name),r.id]));let agg={};
+  const shareR=R.recipes.filter(r=>inShare(R,r)),byName=Object.fromEntries(shareR.map(r=>[norm(r.name),r.id])),alias=R.settings.shareAlias||{};let agg={};
   const build=()=>{const ni=+$('#imN').value,ui=+$('#imU').value;agg={};rows.slice(1).forEach(r=>{const k=String(r[ni]).trim();if(!k)return;agg[k]=(agg[k]||0)+nd(r[ui])});
-    const keys=Object.keys(agg);$('#imMap').innerHTML=`<b>Relaciona cada producto con su receta</b><div class="tbl-wrap"><table style="min-width:460px"><thead><tr><th>En el archivo</th><th>Unidades</th><th>Receta en la app</th></tr></thead><tbody>${keys.map((k,i)=>{const m=byName[norm(k)]||'';return `<tr><td class="w-name">${esc(k)}</td><td class="num">${agg[k]}</td><td><select class="in" data-mk="${i}"><option value="">No incluir</option>${R.recipes.map(r=>`<option value="${r.id}" ${r.id===m?'selected':''}>${esc(r.name)}</option>`).join('')}</select></td></tr>`}).join('')}</tbody></table></div>`};
+    const keys=Object.keys(agg);$('#imMap').innerHTML=`<b>Relaciona cada producto con su receta</b><div class="tbl-wrap"><table style="min-width:460px"><thead><tr><th>En el archivo</th><th>Unidades</th><th>Receta en la app</th></tr></thead><tbody>${keys.map((k,i)=>{const m=byName[norm(k)]||(inShare(R,recipeById(R,alias[norm(k)]))?alias[norm(k)]:'');return `<tr><td class="w-name">${esc(k)}</td><td class="num">${agg[k]}</td><td><select class="in" data-mk="${i}"><option value="">No incluir</option>${shareR.map(r=>`<option value="${r.id}" ${r.id===m?'selected':''}>${esc(r.name)}</option>`).join('')}</select></td></tr>`}).join('')}</tbody></table></div>`};
   build();$('#imN').onchange=build;$('#imU').onchange=build;$('#imCancel').onclick=()=>$('#genSheet').hidden=true;
-  $('#imOk').onclick=()=>{const keys=Object.keys(agg);let c=0;const add={};$$('[data-mk]').forEach(s=>{if(s.value){add[s.value]=(add[s.value]||0)+agg[keys[+s.dataset.mk]];c++}});Object.assign(per.units,add);saveR(saR);$('#genSheet').hidden=true;toast(`${c} producto(s) importados`);renderSales()};
+  $('#imOk').onclick=()=>{const keys=Object.keys(agg);let c=0;const add={};let skip=0;R.settings.shareAlias=R.settings.shareAlias||{};$$('[data-mk]').forEach(s=>{const k=norm(keys[+s.dataset.mk]);if(s.value){R.settings.shareAlias[k]=s.value;if(!inShare(R,recipeById(R,s.value))){skip++;return}add[s.value]=(add[s.value]||0)+agg[keys[+s.dataset.mk]];c++}else if(R.settings.shareAlias[k]&&byName[k]!==R.settings.shareAlias[k])delete R.settings.shareAlias[k]});Object.assign(per.units,add);saveR(saR);$('#genSheet').hidden=true;toast(`${c} producto(s) importados`+(skip?` · ${skip} de adicionales/bebidas u otras categorías excluidas no se metieron`:''));renderSales()};
   $('#genSheet').hidden=false;
 }
 
