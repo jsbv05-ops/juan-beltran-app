@@ -713,6 +713,7 @@ details.tdone>.stack{margin-top:10px}
   <form class="chAsk" id="chForm"><label for="chIn" style="position:absolute;left:-9999px">Pregúntale a Chispa</label><input id="chIn" autocomplete="off" placeholder="Ej: ¿dónde está el inventario?"><button aria-label="Preguntar"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#1E1E1E" stroke-width="2.6" stroke-linecap="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button></form>
 </div></div>
 
+<script src="lab.js" defer></script>
 <script>
 (()=>{
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
@@ -2411,6 +2412,7 @@ function renderIdeas(){
   const B=$('#idBody'),L=S.ideas.items;const owners=['jb',...S.meta.restaurants.map(r=>r.id)];if(!owners.includes(ideaFor))ideaFor='jb';
   const vis=L.filter(i=>ideaF==='all'||i.rid===ideaF).slice().reverse();
   B.innerHTML=`<div class="stack wrapmax">
+   <button type="button" class="card" id="labOpen" style="display:flex;align-items:center;gap:12px;text-align:left;border:0;cursor:pointer;background:#173C32;color:#F3EBDD;font:inherit"><span style="font-size:30px">🍸</span><span style="flex:1"><b style="display:block;font-size:17px">Barra de autor</b><span style="font-size:13px;opacity:.85">Crea cócteles con lo que hay en la barra y ponlos a prueba con 6 jueces</span></span><span style="font-size:22px;font-weight:800">›</span></button>
    <form class="card stack" id="idForm"><textarea class="in" id="idText" placeholder="¿Qué se te ocurrió?" style="min-height:90px"></textarea>
     <div class="field"><span class="lab">Para</span><div class="rowx" style="gap:6px">${owners.map(o=>{const w=ownerOf(o);const on=o===ideaFor;return `<button type="button" class="tab" data-ifor="${o}" aria-selected="${on}" style="${on?`background:${w.bg};color:#fff`:''}">${esc(w.name)}</button>`}).join('')}</div></div>
     <div class="grid2"><div class="field"><label for="idLink">Link (opcional)</label><input class="in" id="idLink" type="url" inputmode="url" placeholder="https://"></div><div class="field"><label for="idFile">Imagen (opcional)</label><input class="in" id="idFile" type="file" accept="image/*"></div></div>
@@ -2418,6 +2420,7 @@ function renderIdeas(){
    <div class="tabs" style="padding-top:0"><button class="tab" data-if="all" aria-selected="${ideaF==='all'}">Todas · ${L.length}</button>${owners.map(o=>{const c=L.filter(i=>i.rid===o).length;return `<button class="tab" data-if="${o}" aria-selected="${ideaF===o}">${esc(ownerOf(o).name)}${c?' · '+c:''}</button>`}).join('')}</div>
    ${vis.length?`<div class="idgrid">${vis.map(i=>{const w=ownerOf(i.rid);return `<div class="idc">${i.img?`<img data-img="${i.img}" alt="">`:''}<div class="idt"><div class="rowx" style="gap:6px"><span class="chip" style="background:${w.bg}">${esc(w.name)}</span><span class="muted small">${i.date?fdate(i.date):''}</span><span class="sp"></span><button class="x" data-idel="${i.id}" aria-label="Eliminar">✕</button></div><p>${esc(i.text)}</p>${i.link?`<a href="${esc(i.link)}" target="_blank" rel="noopener noreferrer" class="idl">🔗 ${esc(i.link.replace(/^https?:\/\//,'').slice(0,48))}</a>`:''}</div></div>`}).join('')}</div>`:'<div class="empty card">Aún no hay ideas aquí. Anota la primera arriba.</div>'}</div>`;
   hydrate(B);
+  $('#labOpen').onclick=()=>{if(!window.JBLab)return toast('La barra se está cargando, intenta otra vez');window.JBLab.open({restaurants:S.meta.restaurants.map(r=>({id:r.id,name:r.name,color:ownerOf(r.id).bg})),socRid:socRid(),saveIdea:(rid,t)=>{S.ideas.items.push({id:uid(),rid:rid&&restById(rid)?rid:'jb',text:t,link:'',img:null,date:today()});save('ideas',S.ideas);blip(1200,.08);renderIdeas()}})};
   B.querySelectorAll('[data-ifor]').forEach(b=>b.onclick=()=>{ideaFor=b.dataset.ifor;const t=$('#idText').value,l=$('#idLink').value;renderIdeasKeep(t,l)});
   B.querySelectorAll('[data-if]').forEach(b=>b.onclick=()=>{ideaF=b.dataset.if;if(ideaF!=='all')ideaFor=ideaF;renderIdeas()});
   $('#idFile').onchange=async e=>{const f=e.target.files[0];if(f){ideaImg=await shrink(f,1000,'image/jpeg',.75);toast('Imagen lista')}};
