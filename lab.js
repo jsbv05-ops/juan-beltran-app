@@ -1,5 +1,5 @@
 /* =========================================================================
-   Barra de autor · Juan Beltran
+   Laboratorio · Juan Beltran
    Crea cócteles con lo que hay en la barra y ponlos a prueba con 6 jueces:
    3 profesionales (ficha de cata + araña de sabores) y 3 de gusto de pueblo.
    Todo se calcula aquí mismo (sin internet ni IA): dulzor, acidez, alcohol,
@@ -15,6 +15,9 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const cl=(v,a=0,b=10)=>Math.max(a,Math.min(b,v));
 const r1=v=>Math.round(v*10)/10;
 const fmtMl=v=>(Math.round(v*10)/10).toString().replace('.',',');
+/* todo se muestra en onzas (1 oz = 30 ml, cuartos de onza) */
+const OZ=30;const fmtOz=ml=>{const q=Math.round(ml/OZ*4);const w=Math.floor(q/4),f=['','¼','½','¾'][q%4];return (w?w+(f?' '+f:''):(f||'0'))};
+const ozText=s=>String(s).replace(/(\d+(?:,\d+)?)(?:–(\d+(?:,\d+)?))?\s?ml\b/g,(m,a,b)=>{const n=x=>fmtOz(parseFloat(x.replace(',','.')));return b?`${n(a)}–${n(b)} oz`:`${n(a)} oz`});
 const uid=()=>Math.random().toString(36).slice(2,9);
 
 /* ---------------- ingredientes de la barra de Social ----------------
@@ -261,9 +264,9 @@ const PROS=[
   voice:['concepto','presentación']},
 ];
 const POPS=[
- {id:'chucho',n:'Don Chucho',role:'62 años, finquero, fiel al aguardiente',av:'🤠',bg:'#8A5A2B'},
- {id:'marleny',n:'Doña Marleny',role:'58 años, le gusta lo dulcecito',av:'👵',bg:'#B0477A'},
- {id:'yeison',n:'Yeison',role:'22 años, rumbero, todo pa\' la foto',av:'😎',bg:'#2E7FD6'},
+ {id:'chucho',n:'Jhon Fredy',role:'38 años, mototaxista, fiel al aguardiente',av:'🧢',bg:'#8A5A2B'},
+ {id:'marleny',n:'Daniela',role:'26 años, le gusta lo dulcecito',av:'💅',bg:'#B0477A'},
+ {id:'yeison',n:'Yeison',role:'19 años, rumbero, todo pa\' la foto',av:'😎',bg:'#2E7FD6'},
 ];
 
 function judgePro(J,r,c,issues){
@@ -341,7 +344,7 @@ function judgePop(J,r,c){
   if(P.Amargor>3){s-=1.5;say(6,pick(['Tiene un amargo feo, como a remedio.','Me sabe amarguito, no me gusta.']))}
   if(c.dairy>.15){s+=1;say(5,'Cremosito, parece un postre. ¡Me encanta!')}
   if(fruity>3){s+=.8;say(4,'Se siente la fruta, eso me gusta.')}
-  if(c.aro['anís']&&c.abv>12)say(4,'Huele a aguardiente... eso es pa\' los hombres.');
+  if(c.aro['anís']&&c.abv>12)say(4,'Huele a aguardiente... eso no es lo mío.');
   if(P.Acidez>6){s-=1.2;say(6,'Muy ácido, me da agriera.')}
   const nm=colorName(c.col,c.opac);if(/rosado|rojo|azul|violeta|turquesa|durazno|amarillo/.test(nm)){s+=.6;say(3,'Y qué color tan bonito.')}
   return fin(J,s,C,ideal)}
@@ -473,16 +476,16 @@ const CSS=`
 
 /* ---------------- render ---------------- */
 let root;
-function mount(){if(root)return;const s=document.createElement('style');s.textContent=CSS;document.head.appendChild(s);root=document.createElement('div');root.id='jbLab';root.setAttribute('role','dialog');root.setAttribute('aria-label','Barra de autor');document.body.appendChild(root)}
+function mount(){if(root)return;const s=document.createElement('style');s.textContent=CSS;document.head.appendChild(s);root=document.createElement('div');root.id='jbLab';root.setAttribute('role','dialog');root.setAttribute('aria-label','Laboratorio');document.body.appendChild(root)}
 function close(){if(root){root.remove();root=null}document.documentElement.style.overflow=''}
 function head(title,sub,backTo){return `<div class="lb-hd"><button class="lb-x" data-back="${backTo||''}" aria-label="${backTo?'Volver':'Cerrar'}">${backTo?'←':'✕'}</button><h1>${esc(title)}<small>${esc(sub||'')}</small></h1>${view==='bar'?'<button class="lb-x" data-mine aria-label="Mis creaciones" title="Mis creaciones">📒</button>':''}</div>`}
 
 function render(){if(!root)return;const y=root.scrollTop;
- if(view==='pick')root.innerHTML=pickView();else if(view==='bar')root.innerHTML=barView();else if(view==='res')root.innerHTML=resView();else if(view==='mine')root.innerHTML=mineView();
+ root.innerHTML=ozText(view==='pick'?pickView():view==='bar'?barView():view==='res'?resView():mineView());
  bind();if(view==='bar')root.scrollTop=y;}
 
 function pickView(){const RS=(ctx.restaurants||[]).slice().sort((a,b)=>(b.id===ctx.socRid)-(a.id===ctx.socRid));const cols=['#173C32','#5B2A3C','#2F4F8F','#8A5A2B','#7A4BC2','#B8860B'];
- return head('Barra de autor','Elige el restaurante')+`<div class="lb-wrap"><p class="lb-muted" style="margin:0">Arma cócteles con lo que hay en la barra del restaurante y pruébalos con 3 jueces profesionales y 3 de gusto de pueblo.</p>
+ return head('Laboratorio','Elige el restaurante')+`<div class="lb-wrap"><p class="lb-muted" style="margin:0">Arma cócteles con lo que hay en la barra del restaurante y pruébalos con 3 jueces profesionales y 3 de gusto de pueblo.</p>
  <div class="lb-rest">${RS.map((r,i)=>{const on=r.id===ctx.socRid;return `<button data-rest="${esc(r.id)}" ${on?'':'disabled'} style="background:${r.color||cols[i%cols.length]}"><span>${on?'Barra lista':'Próximamente'}</span><b>${esc(r.name)}</b></button>`}).join('')||'<div class="lb-card">No hay restaurantes creados.</div>'}</div></div>`}
 
 function barView(){const c=calc(R);const T=TARGET[c.style];
@@ -491,7 +494,7 @@ function barView(){const c=calc(R);const T=TARGET[c.style];
  const mix=R.items.length?R.items.map((it,k)=>{const i=ingBy(it.id);if(!i)return '';const u=i.unit?UNITS_TXT[i.unit]:'ml';
   return `<div class="lb-li"><span class="nm">${esc(i.n)}</span><div class="lb-step"><button data-dec="${k}" aria-label="Menos">−</button><output>${fmtMl(it.ml)} ${u}</output><button data-inc="${k}" aria-label="Más">＋</button></div>${i.unit?'':`<div class="lb-jig">${[7.5,15,22.5,30,45,60].map(v=>`<button class="lb-chip sm" data-set="${k}:${v}" aria-pressed="${+it.ml===v}">${fmtMl(v)}</button>`).join('')}</div>`}<button class="lb-del" data-rm="${k}" aria-label="Quitar">✕</button></div>`}).join(''):'<p class="lb-muted" style="margin:0">Toca las botellas de arriba para ponerlas en tu mezcla. Ajusta los ml con el jigger.</p>';
  const fillPct=Math.round(c.fill*100);
- return head(R.name||'Nuevo cóctel',(rest?.name||'Social')+' · Barra de autor','pick')+`<div class="lb-wrap">
+ return head(R.name||'Nuevo cóctel',(rest?.name||'Social')+' · Laboratorio','pick')+`<div class="lb-wrap">
  <div class="lb-card"><p class="lb-h">Nombre</p><input class="lb-in" id="lbName" maxlength="40" placeholder="¿Cómo se llama tu cóctel?" value="${esc(R.name)}"></div>
  <div class="lb-card"><p class="lb-h">Técnica</p><div class="lb-seg">${TECH.map(t=>`<button data-tech="${t.id}" aria-pressed="${R.tech===t.id}"><b>${t.n}</b><span>${t.d}</span></button>`).join('')}</div></div>
  <div class="lb-card"><p class="lb-h">Botellas de la barra</p><div class="lb-shelf">${cats}</div><div class="lb-bottles">${bottles}</div></div>
@@ -572,15 +575,15 @@ function bind(){const q=s=>root.querySelectorAll(s),on=(s,f)=>q(s).forEach(b=>b.
  on('[data-addcustom]',()=>{const n=root.querySelector('#adN').value.trim();if(!n)return;const T=TYPES[root.querySelector('#adT').value];const a=parseFloat((root.querySelector('#adA').value||'').replace(',','.'));const f=root.querySelector('#adF').value;
    const i={...JSON.parse(JSON.stringify(T)),id:'c_'+uid(),n,aro:{[f]:6}};if(isFinite(a))i.abv=a;st.custom.push(i);persist();shelfCat=i.cat;render()});
  on('[data-delcustom]',b=>{st.custom=st.custom.filter(i=>i.id!==b.dataset.delcustom);R.items=R.items.filter(x=>x.id!==b.dataset.delcustom);persist();render()});
- on('[data-save]',b=>{const E=res;const g=GLASS.find(x=>x.id===R.glass);const txt=`🍸 ${R.name||'Cóctel sin nombre'} · Barra de autor\n${TECH.find(t=>t.id===R.tech).n} · ${g.n} · ${ICE.find(i=>i.id===R.ice).n}\n`+R.items.map(it=>{const i=ingBy(it.id);return `• ${fmtMl(it.ml)} ${i.unit?UNITS_TXT[i.unit]:'ml'} ${i.n}`}).join('\n')+(R.garn.length?`\nDecoración: ${R.garn.map(id=>GARN.find(x=>x.id===id).n).join(', ')}`:'')+`\n\nAlcohol ${r1(E.c.abv)}% · Azúcar ${r1(E.c.sg)} g/100 ml · Acidez ${r1(E.c.ac)}%\nProfesionales ${Math.round(E.proAvg)}/100 · La gente ${Math.round(E.popAvg)}/100`;
+ on('[data-save]',b=>{const E=res;const g=GLASS.find(x=>x.id===R.glass);const txt=`🍸 ${R.name||'Cóctel sin nombre'} · Laboratorio\n${TECH.find(t=>t.id===R.tech).n} · ${g.n} · ${ICE.find(i=>i.id===R.ice).n}\n`+R.items.map(it=>{const i=ingBy(it.id);return `• ${fmtMl(it.ml)} ${i.unit?UNITS_TXT[i.unit]:'ml'} ${i.n}`}).join('\n')+(R.garn.length?`\nDecoración: ${R.garn.map(id=>GARN.find(x=>x.id===id).n).join(', ')}`:'')+`\n\nAlcohol ${r1(E.c.abv)}% · Azúcar ${r1(E.c.sg)} g/100 ml · Acidez ${r1(E.c.ac)}%\nProfesionales ${Math.round(E.proAvg)}/100 · La gente ${Math.round(E.popAvg)}/100`;
    st.saved.push({id:uid(),date:E.date,r:JSON.parse(JSON.stringify(R)),pro:E.proAvg,pop:E.popAvg,rid:rest?.id});persist();
-   if(ctx.saveIdea){try{ctx.saveIdea(rest?.id,txt)}catch(e){}}b.textContent='✓ Guardado en Ideas';b.disabled=true});
+   if(ctx.saveIdea){try{ctx.saveIdea(rest?.id,ozText(txt))}catch(e){}}b.textContent='✓ Guardado en Ideas';b.disabled=true});
  on('[data-open]',b=>{const s=st.saved.find(x=>x.id===b.dataset.open);if(s){R=JSON.parse(JSON.stringify(s.r));view='bar';render();root.scrollTop=0}});
  on('[data-delsaved]',b=>{if(b.dataset.sure!=='1'){b.dataset.sure='1';b.textContent='?';return}st.saved=st.saved.filter(x=>x.id!==b.dataset.delsaved);persist();render()});
  on('[data-new]',()=>{R=blank();view='bar';render();root.scrollTop=0});
 }
 
 window.JBLab={open(o){ctx=o||{};mount();document.documentElement.style.overflow='hidden';view='pick';render();root.scrollTop=0},
- close,_calc:calc,_eval:evaluate,_set(r){R=r}};
+ close,_calc:calc,_eval:evaluate,_set(r){R=r},ozText,fmtOz};
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&root)close()});
 })();
